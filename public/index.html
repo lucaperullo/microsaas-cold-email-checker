@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Cold Email Deliverability Checker</title>
+  <style>
+    body { font: 15px/1.5 -apple-system, system-ui, sans-serif; max-width: 720px; margin: 36px auto; padding: 0 16px; color: #111; }
+    input, textarea { width: 100%; font: inherit; padding: 8px; border: 1px solid #ccc; border-radius: 8px; box-sizing: border-box; }
+    textarea { min-height: 160px; }
+    label { font-weight: 600; display: block; margin: 12px 0 4px; }
+    button { font: inherit; margin-top: 12px; padding: 9px 16px; border-radius: 8px; border: 1px solid #111; background: #111; color: #fff; cursor: pointer; }
+    .grade { font-size: 44px; font-weight: 800; }
+    .badge { display:inline-block; padding:2px 8px; border-radius:6px; font-size:12px; margin-right:6px; }
+    .error { background:#fde8e8; color:#9b1c1c; } .warn { background:#fff7e6; color:#92400e; } .info { background:#eef2ff; color:#3730a3; }
+    li { margin: 5px 0; }
+    .muted { color:#777; }
+  </style>
+</head>
+<body>
+  <h1>Cold Email Deliverability Checker</h1>
+  <p class="muted">Paste your email + sending domain. Get a deliverability grade and a fix-list (content rules + SPF/DKIM/DMARC).</p>
+  <label>Subject</label>
+  <input id="subject" placeholder="Quick question about {{company}}" />
+  <label>Body</label>
+  <textarea id="body" placeholder="Hi {{first_name}}, ..."></textarea>
+  <label>Sending domain (optional, for SPF/DKIM/DMARC)</label>
+  <input id="domain" placeholder="yourcompany.com" />
+  <button id="go">Check deliverability</button>
+  <div id="out"></div>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    $("go").addEventListener("click", async () => {
+      $("out").innerHTML = "<p class='muted'>checking…</p>";
+      const r = await fetch("/api/check", {
+        method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ subject: $("subject").value, body: $("body").value, domain: $("domain").value })
+      });
+      const d = await r.json();
+      if (d.error) { $("out").innerHTML = d.error; return; }
+      const issues = d.issues.length
+        ? "<ul>" + d.issues.map(i => `<li><span class="badge ${i.level}">${i.level}</span>${i.msg}</li>`).join("") + "</ul>"
+        : "<p>No issues found 🎉</p>";
+      const auth = d.auth ? `<p class="muted">SPF ${d.auth.spf.present?"✅":"❌"} · DKIM ${d.auth.dkim.present?"✅":"❓"} · DMARC ${d.auth.dmarc.present?"✅":"❌"}${d.auth.dmarc.policy?` (p=${d.auth.dmarc.policy})`:""}</p>` : "";
+      $("out").innerHTML = `<div class="grade">${d.grade} <span class="muted" style="font-size:18px">${d.deliverability}/100</span></div>${auth}${issues}`;
+    });
+  </script>
+</body>
+</html>
